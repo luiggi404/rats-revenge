@@ -10,6 +10,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#071013">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rats Revenge">
 <meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{
@@ -22,7 +24,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#050809;color:var(--ink);
   font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hidden{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -38,6 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stat .v{width:28px;text-align:right;font-family:var(--mono);color:var(--muted);font-size:11px}
 .stat.low .bar i{animation:blink .6s infinite alternate}
 @keyframes blink{to{opacity:.35}}
+@keyframes spin{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 #gear{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
 #gear b{color:var(--ink);font-weight:600}
 
@@ -131,7 +134,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ---------- Touch ---------- */
 #touch{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none;z-index:5}
 #ask{z-index:30}
-#joy{position:absolute;left:28px;bottom:28px;width:130px;height:130px;border-radius:50%;border:2px solid var(--line);background:rgba(8,14,16,.35);pointer-events:auto}
+#joyZone{position:absolute;left:0;bottom:0;width:45%;height:75%;pointer-events:auto}
+#joy{position:absolute;left:28px;bottom:28px;pointer-events:none;transition:opacity .2s;width:130px;height:130px;border-radius:50%;border:2px solid var(--line);background:rgba(8,14,16,.35);pointer-events:auto}
+#joy.idle{opacity:.55}
 #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(95,243,230,.35);border:2px solid var(--serum)}
 .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:2px solid var(--line);background:rgba(8,14,16,.6);
   display:grid;place-items:center;font-size:12px;font-weight:700;text-align:center;line-height:1.05}
@@ -191,7 +196,8 @@ body.touch #miniClock{display:block;font-size:10.5px;color:var(--muted);margin-t
 </div>
 
 <div id="touch" class="hidden">
-  <div id="joy"><i></i></div>
+  <div id="joyZone"></div>
+  <div id="joy" class="idle"><i></i></div>
   <div class="tb big" data-a="attack" style="right:22px;bottom:104px">ATTACCA</div>
   <div class="tb big" data-a="jump" style="right:110px;bottom:26px">SALTA</div>
   <div class="tb" data-a="use" style="right:120px;bottom:118px">AZIONE</div>
@@ -274,6 +280,9 @@ body.touch #miniClock{display:block;font-size:10.5px;color:var(--muted);margin-t
     <p id="askTxt" style="font-size:16px;line-height:1.5;margin:0 0 20px"></p>
     <div class="btns" style="justify-content:center"><button class="btn" id="askYes">Sì, ricomincia</button><button class="btn ghost" id="askNo">Annulla</button></div>
   </div>
+</div>
+<div id="rotate" class="screen hidden" style="z-index:40;text-align:center">
+  <div><div style="font-size:64px;animation:spin 1.6s ease-in-out infinite">📱</div><p class="sub" style="margin-top:18px">RUOTA IL TELEFONO</p></div>
 </div>
 <div id="fade"></div>
 
@@ -578,7 +587,7 @@ function addTube(buf, pts, bones, parentBone, o) {
     buf.idx.push(i0, i1, i0 + rad, i1, i1 + rad, i0 + rad);
   }
 }
-const furMat = col => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .88, sheen: 1, sheenRoughness: .55, sheenColor: new THREE.Color(col).lerp(new THREE.Color(0xffffff), .5) });
+const furMat = col => isTouch ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .88, sheen: 1, sheenRoughness: .55, sheenColor: new THREE.Color(col).lerp(new THREE.Color(0xffffff), .5) });
 function makeRat(o = {}) {
   const g = new THREE.Group();
   const FUR = new THREE.Color(o.fur ?? 0xdcd8cf), BELLY = new THREE.Color(o.belly ?? 0xf3eee6), PINK = new THREE.Color(0xe39a9a);
@@ -1083,9 +1092,15 @@ document.addEventListener('pointerlockchange', () => {
 });
 // Touch
 if (isTouch) {
-  const joy = $('#joy'), knob = joy.querySelector('i');
+  const joy = $('#joy'), knob = joy.querySelector('i'), zone = $('#joyZone');
   const setKnob = (x, y) => { knob.style.transform = `translate(${x}px,${y}px)`; };
-  joy.addEventListener('touchstart', e => { e.preventDefault(); audioInit(); const t = e.changedTouches[0]; touch.joyId = t.identifier; const r = joy.getBoundingClientRect(); touch.cx = r.left + r.width / 2; touch.cy = r.top + r.height / 2; moveJoy(t); }, { passive: false });
+  zone.addEventListener('touchstart', e => {
+    e.preventDefault(); audioInit(); if (touch.joyId !== null) return;
+    const t = e.changedTouches[0], box = $('#touch').getBoundingClientRect();
+    touch.joyId = t.identifier; touch.cx = t.clientX; touch.cy = t.clientY;
+    joy.style.left = (t.clientX - box.left - 65) + 'px'; joy.style.top = (t.clientY - box.top - 65) + 'px'; joy.style.bottom = 'auto';
+    joy.classList.remove('idle'); moveJoy(t);
+  }, { passive: false });
   const moveJoy = t => { let x = t.clientX - touch.cx, y = t.clientY - touch.cy; const l = Math.hypot(x, y), R = 55; if (l > R) { x *= R / l; y *= R / l; } touch.jx = x / R; touch.jy = y / R; setKnob(x, y); };
   addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
@@ -1096,8 +1111,10 @@ if (isTouch) {
       }
     }
   }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) { if (t.identifier === touch.joyId) { touch.joyId = null; touch.jx = touch.jy = 0; setKnob(0, 0); } if (t.identifier === touch.lookId) touch.lookId = null; } };
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === touch.joyId) { touch.joyId = null; touch.jx = touch.jy = 0; setKnob(0, 0); joy.style.left = '28px'; joy.style.top = ''; joy.style.bottom = '28px'; joy.classList.add('idle'); } if (t.identifier === touch.lookId) touch.lookId = null; } };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
   canvas.addEventListener('touchstart', e => { audioInit(); for (const t of e.changedTouches) if (touch.lookId === null) { touch.lookId = t.identifier; touch.lx = t.clientX; touch.ly = t.clientY; } }, { passive: true });
   document.querySelectorAll('.tb').forEach(b => {
     const a = b.dataset.a;
@@ -1457,7 +1474,12 @@ function update(dt) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
-  if (isTouch) { mx += touch.jx; mz -= touch.jy; }
+  if (isTouch) {
+    mx += touch.jx; mz -= touch.jy;
+    // sul telefono la telecamera si rimette dietro al ratto mentre cammina
+    if (touch.joyId !== null && touch.lookId === null && Math.hypot(touch.jx, touch.jy) > .3 && Math.abs(touch.jx) < .85)
+      camYaw += angDiff(player.face + Math.PI, camYaw) * (1 - Math.exp(-1.6 * dt));
+  }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw), rgtX = Math.cos(camYaw), rgtZ = -Math.sin(camYaw);
   const dirX = fwdX * mz + rgtX * mx, dirZ = fwdZ * mz + rgtZ * mx;
@@ -1884,6 +1906,12 @@ function startGame(cont) {
   camYaw = player.face + Math.PI; refreshGear();
   game.paused = false;
   if (!isTouch) lockPointer();
+  else {
+    try {
+      const fs = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      fs?.then(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { });
+    } catch { }
+  }
 }
 function ask(msg) {
   return new Promise(res => {
@@ -1910,10 +1938,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
    LOOP
    ========================================================= */
 let last = performance.now();
+// Risoluzione adattiva: se il dispositivo fatica, abbassa i pixel renderizzati (e li rialza se c'è margine)
+let pr = renderer.getPixelRatio(), frames = 0, acc = 0;
+const PR_MAX = pr, PR_MIN = isTouch ? .75 : 1;
+function adapt(raw) {
+  if (raw > .5) return; frames++; acc += raw;
+  if (acc < 2) return;
+  const fps = frames / acc; frames = 0; acc = 0;
+  if (fps < 40 && pr > PR_MIN) pr = Math.max(PR_MIN, pr - .25);
+  else if (fps > 57 && pr < PR_MAX) pr = Math.min(PR_MAX, pr + .125);
+  else return;
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
+}
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (game.running && !game.paused && !game.ui) update(dt);
+  const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
+  const portrait = isTouch && game.running && !game.ended && innerHeight > innerWidth;
+  $('#rotate').classList.toggle('hidden', !portrait);
+  adapt(raw);
+  if (game.running && !game.paused && !game.ui && !portrait) update(dt);
   else if (game.ended) { updateAllies(dt); game.t += dt; }
   else if (game.title) { game.t += dt; }
   updatePlayerMesh(dt);
