@@ -1,7 +1,7 @@
 {
   "name": "Rats Revenge",
   "short_name": "Rats Revenge",
-  "description": "Survival-crafting in 3D: sei un ratto da laboratorio diventato geniale. Sopravvivi, fabbrica, libera gli altri ratti e scappa.",
+  "description": "Survival-crafting visto dall'alto: sei un ratto da laboratorio diventato geniale. Sopravvivi, fabbrica, libera gli altri ratti e scappa.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

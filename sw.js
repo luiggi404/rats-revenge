@@ -1,5 +1,5 @@
 // Cache per far funzionare il gioco anche offline
-const CACHE = 'rats-revenge-2d-v2';
+const CACHE = 'rats-revenge-td-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon.png'];
 
 self.addEventListener('install', (e) => {
